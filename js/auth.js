@@ -61,6 +61,9 @@ function renderPreviewBar(){
   bar.innerHTML = `<span>👁️ <b>관리자 미리보기</b> · ${p.grade}학년 ${p.cls}반 ${p.number}번 ${esc(p.name)} <em>기록은 저장되지 않아요</em></span><button type="button" id="previewExitBtn">미리보기 끝내기</button>`;
   document.getElementById("previewExitBtn").addEventListener("click", exitPreview);
   document.body.classList.add("has-preview");
+  const fit = () => { const b = document.getElementById("previewBar"); if(b) document.body.style.setProperty("--preview-h", (b.offsetHeight + 24) + "px"); };
+  fit();
+  if(!window.__previewFitBound){ window.__previewFitBound = true; window.addEventListener("resize", fit); }
 }
 
 function sheetConnected(){

@@ -763,6 +763,9 @@ body.pre-login .mileage-chip{ display:none; }
 .master-dlg-grid input{ font:inherit; font-size:16px; padding:10px; border:1px solid var(--border); border-radius:10px; background:var(--bg-soft); color:var(--text); }
 .master-dlg-btns{ display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
 .preview-bar{ position:fixed; left:12px; bottom:12px; z-index:90; max-width:calc(100vw - 24px); display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#5b3df5; color:#fff; border-radius:14px; padding:8px 10px 8px 14px; font-size:13px; box-shadow:0 10px 30px -10px rgba(0,0,0,.5); }
+/* 미리보기 띠가 메뉴·본문 아래쪽을 가리지 않도록 그 높이만큼 비워 둠 (높이는 auth.js가 --preview-h로 지정) */
+body.has-preview{ padding-bottom:var(--preview-h,68px); }
+body.has-preview .sidebar{ height:calc(100vh - var(--preview-h,68px)); }
 .preview-bar em{ font-style:normal; opacity:.85; margin-left:6px; }
 .preview-bar button{ font:inherit; font-weight:800; font-size:12.5px; background:#fff; color:#3b2bb8; border:0; border-radius:9px; padding:6px 10px; cursor:pointer; }
 .master-home{ padding:8px 14px; font-weight:800; }
