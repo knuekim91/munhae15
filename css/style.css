@@ -109,6 +109,11 @@ a{ color:inherit; }
   box-shadow:var(--shadow);
 }
 .sidebar.open{ transform:translateX(0); }
+/* PC(넓은 화면): 메뉴를 열면 본문이 가려지지 않도록 메뉴 폭만큼 옆으로 밀어낸다 */
+@media (min-width:900px){
+  .app-shell{ transition:padding-left .25s ease; }
+  body.menu-open .app-shell{ padding-left:min(88vw, 340px); }
+}
 .content{
   grid-area: main;
   padding: 28px 32px 80px;

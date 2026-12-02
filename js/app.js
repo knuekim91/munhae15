@@ -277,12 +277,17 @@ function renderSidebar(){
 function initMobileNav(){
   const sidebar = document.getElementById("sidebar");
   const overlay = document.getElementById("mobileOverlay");
-  const open = () => { sidebar.classList.add("open"); overlay.hidden = false; };
-  const close = () => { sidebar.classList.remove("open"); overlay.hidden = true; };
-  document.getElementById("menuBtn").addEventListener("click", open);
+  // 넓은 화면(PC)에서는 메뉴가 본문을 가리지 않고 옆으로 밀어내며(본문 폭 줄임), 좁은 화면에서는 기존처럼 서랍으로 덮는다
+  const wide = () => window.matchMedia("(min-width: 900px)").matches;
+  const open = () => { sidebar.classList.add("open"); document.body.classList.add("menu-open"); overlay.hidden = wide(); };
+  const close = () => { sidebar.classList.remove("open"); document.body.classList.remove("menu-open"); overlay.hidden = true; };
+  document.getElementById("menuBtn").addEventListener("click", () => {
+    if(wide() && sidebar.classList.contains("open")) close(); else open();
+  });
   document.getElementById("closeSidebarBtn").addEventListener("click", close);
   overlay.addEventListener("click", close);
-  window.addEventListener("hashchange", close);
+  window.addEventListener("hashchange", () => { if(!wide()) close(); });
+  window.addEventListener("resize", () => { if(sidebar.classList.contains("open")) overlay.hidden = wide(); });
 }
 
 /* ---------------- toast ---------------- */
