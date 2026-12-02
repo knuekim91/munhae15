@@ -187,7 +187,7 @@ function openMasterDashboard(cred, data){
           </div>
           <div id="masterPageGame" hidden>
             <h2 class="master-page-title">🎮 게임 참여</h2>
-            <p class="master-note">그날 학습을 완료한 학생이 <b>하루 <span id="masterGameLimit">2</span>사건</b>까지 푸는 보너스 게임의 참여 현황이에요. 게임으로 번 마일리지는 담임 화면의 마일리지에 합쳐지고, 출결·진도율·위클리 행운아에는 영향을 주지 않아요.</p>
+            <p class="master-note">그날 학습을 완료한 학생이 <b>게임마다 하루 <span id="masterGameLimit">2</span>판</b>까지 하는 보너스 게임(수상한 단톡방·끝말잇기)의 참여 현황이에요. 게임으로 번 마일리지는 담임 화면의 마일리지에 합쳐지고, 출결·진도율·위클리 행운아에는 영향을 주지 않아요.</p>
             <div class="master-controls">
               <select id="masterGameFilter" class="master-select" aria-label="보기 조건">
                 <option value="all">전체 학생</option><option value="today">오늘 참여</option>
@@ -515,6 +515,15 @@ function masterGameStudents(){
   });
 }
 
+/** 사건ID를 사람이 읽기 쉽게: wc-20261202 → 🔤 끝말잇기 12/02, daily-… → 🎲 오늘의 사건 */
+function masterCaseLabel(id){
+  const m = /^wc-\d{4}(\d{2})(\d{2})$/.exec(String(id));
+  if(m) return `🔤 끝말잇기 ${m[1]}/${m[2]}`;
+  const d = /^daily-\d{4}(\d{2})(\d{2})$/.exec(String(id));
+  if(d) return `🎲 오늘의 사건 ${d[1]}/${d[2]}`;
+  return String(id);
+}
+
 function renderMasterGame(){
   if(!MASTER || !MASTER.game) return;
   const g = MASTER.game;
@@ -551,7 +560,7 @@ function renderMasterGame(){
     <td>${s.grade}-${s.cls}-${s.number}</td><td>${masterEsc(s.name)}</td>
     <td class="${s.todayPlays ? "t-done" : "t-none"}">${s.todayPlays ? "✅ " + s.todayPlays + "판" : "-"}</td>
     <td>${s.plays}</td><td>${s.days}</td><td>❤️ ${s.points}</td><td>${s.test ? "테스트" : (s.rank ? s.rank + "위" : "-")}</td><td>${s.test ? "테스트" : (s.classRank ? s.classRank + "위" : "-")}</td><td>${masterEsc(s.title)}</td><td>${s.last ? masterEsc(s.last) : "-"}</td></tr>`).join("");
-  const caseRows = g.cases.map(c => `<tr><td>${masterEsc(c.caseId)}</td><td>${c.plays}</td>
+  const caseRows = g.cases.map(c => `<tr><td>${masterEsc(masterCaseLabel(c.caseId))}</td><td>${c.plays}</td>
     <td>${masterPct(c.solved, c.plays)}%</td><td>${masterPct(c.perfect, c.plays)}%</td><td>${c.avgPoints}</td></tr>`).join("");
   body.innerHTML = `${tiles}
     <div class="master-section-title">학년별 현황 <span class="master-hint">학년을 누르면 반이 펼쳐지고, 반을 누르면 그 반 학생 현황이 나와요</span></div>
@@ -560,7 +569,7 @@ function renderMasterGame(){
     <div class="master-section-title" id="masterGameStudentTitle">학생별${gv.cls ? " · " + gv.cls.replace("-", "학년 ") + "반" : ""} (${list.length}명)${gv.cls ? ' <button type="button" class="btn btn-ghost master-btn" id="masterGameClsClear">전체 보기</button>' : ""}</div>
     <div class="score-table-wrap" id="masterGameStudentWrap"><table class="score-table master-table"><thead><tr><th>학번</th><th>이름</th><th>오늘</th><th>누적 판</th><th>참여일</th><th>점수</th><th>전교 순위</th><th>반 순위</th><th>칭호</th><th>마지막 참여</th></tr></thead>
       <tbody>${stuRows || `<tr><td colspan="10" class="master-empty">조건에 맞는 학생이 없어요.</td></tr>`}</tbody></table></div>
-    <div class="master-section-title">사건별 <span class="master-hint">새 사건을 만들 때 난이도 참고용이에요</span></div>
+    <div class="master-section-title">사건·판별 <span class="master-hint">새 사건을 만들 때 난이도 참고용이에요. 끝말잇기는 날짜마다 한 줄이에요</span></div>
     <div class="score-table-wrap"><table class="score-table master-table"><thead><tr><th>사건</th><th>푼 판</th><th>해결률</th><th>5점 비율</th><th>평균 점수</th></tr></thead>
       <tbody>${caseRows || `<tr><td colspan="5" class="master-empty">아직 기록이 없어요.</td></tr>`}</tbody></table></div>
     <p class="master-legend">오늘 = 서버 기준 오늘(${masterEsc(g.today)}) · 판 = 해결하든 실패하든 사건 하나를 끝낸 횟수 · 해결률 = 2점 이상(해결한) 판의 비율 · 점수 = 사건마다 가장 높은 점수의 합(참여하지 않으면 0점) · 순위는 점수가 같으면 공동이며 테스트 반은 순위와 전교 합계에서 빠져요.</p>`;

@@ -64,6 +64,10 @@ function doGet(e) {
     return ContentService.createTextOutput(JSON.stringify(handleGameStatus_(e.parameter)))
       .setMimeType(ContentService.MimeType.JSON);
   }
+  if (e.parameter && e.parameter.wordCheck) {
+    return ContentService.createTextOutput(JSON.stringify(handleWordCheck_(e.parameter)))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
   if (e.parameter && e.parameter.luckyNotice) {
     return ContentService.createTextOutput(JSON.stringify({ status: "ok", notice: getLuckyNotice_(e.parameter.studentId) }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -1802,9 +1806,9 @@ function getClassLucky_(grade, cls) {
 
 var GAME_SHEET_NAME = "게임기록";
 var GAME_HEADER = ["기록시각(KST)", "학번코드", "학년", "반", "번호", "이름", "게임", "사건ID", "결과", "점수", "실수", "힌트", "마일리지", "플레이ID"];
-var GAME_DAILY_LIMIT = 2;                          // 하루에 풀 수 있는 사건 수
-var GAME_POINT_MILEAGE = [0, 0, 0, 2, 3, 5];       // 사건 하나에서 최고 점수가 0~5점일 때의 누적 보상(P). 새 최고 점수일 때 차액만 지급
-var GAME_IDS = ["chat-detective"];
+var GAME_DAILY_LIMIT = 2;                          // 게임 하나당 하루에 할 수 있는 판 수(게임마다 따로 센다)
+var GAME_POINT_MILEAGE = [0, 0, 0, 2, 3, 5];       // 사건(판) 하나에서 최고 점수가 0~5점일 때의 누적 보상(P). 새 최고 점수일 때 차액만 지급
+var GAME_IDS = ["chat-detective", "word-chain"];   // word-chain(끝말잇기)은 하루에 한 "사건"(wc-날짜)이며, 그날 두 판 중 가장 높은 점수가 남는다
 var GAME_TITLES = [[0, "🔍 수습 탐정"], [12, "🕶️ 주니어 탐정"], [40, "🕵️ 베테랑 탐정"], [100, "🏅 명탐정"]];   // [누적 점수, 칭호]
 var GAME_RANK_MASK_NAMES = true;                   // true: 랭킹에 이름을 가려서(김○은) 보여 준다
 var GAME_RANK_CACHE_MS = 120 * 1000;               // 랭킹은 2분마다 다시 계산한다
@@ -1877,16 +1881,20 @@ function getGameState_(sid, today) {
   var raw = cache.get(key);
   if (raw) {
     var cached = safeJsonParse_(raw);
-    if (cached && cached.date === today) return cached;
+    if (cached && cached.date === today && cached.gp) return cached;      // gp(게임별 판 수)가 없는 옛 캐시는 버리고 다시 센다
   }
-  var st = { date: today, plays: 0, best: {}, mileage: 0 };
+  var st = { date: today, plays: 0, gp: {}, best: {}, mileage: 0 };
   var sheet = getGameSheet_();
   var last = sheet.getLastRow();
   if (last >= 2) {
     var v = sheet.getRange(2, 1, last - 1, GAME_HEADER.length).getValues();
     for (var i = 0; i < v.length; i++) {
       if (String(v[i][1]) !== sid) continue;
-      if (tsToDateAndTime_(v[i][0]).date === today) st.plays++;
+      if (tsToDateAndTime_(v[i][0]).date === today) {
+        st.plays++;
+        var gid = String(v[i][6] || "chat-detective");
+        st.gp[gid] = (st.gp[gid] || 0) + 1;
+      }
       var cid = String(v[i][7]);
       var pts = Number(v[i][9]) || 0;
       if (pts > (st.best[cid] || 0)) st.best[cid] = pts;
@@ -1978,11 +1986,18 @@ function getGameRanking_() {
   return data;
 }
 
-function gameStatusOf_(student, today, st, learned) {
+/** 게임 하나(game)의 오늘 판 수·남은 판 수와, 모든 게임의 판 수(byGame)를 함께 돌려준다 */
+function gameStatusOf_(student, today, st, learned, game) {
+  game = GAME_IDS.indexOf(game) >= 0 ? game : GAME_IDS[0];
   var total = gamePointSum_(st.best);
+  var byGame = {};
+  GAME_IDS.forEach(function (id) {
+    var n = (st.gp && st.gp[id]) || 0;
+    byGame[id] = { plays: n, limit: GAME_DAILY_LIMIT, playsLeft: Math.max(0, GAME_DAILY_LIMIT - n) };
+  });
   return {
-    status: "ok", date: today, name: student.name, learned: !!learned,
-    plays: st.plays, limit: GAME_DAILY_LIMIT, playsLeft: Math.max(0, GAME_DAILY_LIMIT - st.plays),
+    status: "ok", date: today, name: student.name, learned: !!learned, game: game,
+    plays: byGame[game].plays, limit: GAME_DAILY_LIMIT, playsLeft: byGame[game].playsLeft, byGame: byGame,
     best: st.best, totalPoints: total, title: gameTitle_(total), mileage: st.mileage,
     reward: GAME_POINT_MILEAGE
   };
@@ -1992,7 +2007,7 @@ function handleGameStatus_(p) {
   var student = gameStudent_(p);
   if (!student) return { status: "error", reason: "student" };
   var today = kstToday_();
-  return gameStatusOf_(student, today, getGameState_(student.id, today), gameLearnedToday_(student.id, today));
+  return gameStatusOf_(student, today, getGameState_(student.id, today), gameLearnedToday_(student.id, today), String(p.game || ""));
 }
 
 /** 내 순위와 전교·우리 반 상위 랭킹 */
@@ -2026,6 +2041,8 @@ function handleGameResult_(data) {
   if (GAME_IDS.indexOf(game) < 0) return { status: "error", reason: "game" };
   var caseId = String(data.caseId || "");
   if (!/^[a-z0-9\-]{1,30}$/i.test(caseId)) return { status: "error", reason: "case" };
+  // 끝말잇기는 하루에 한 "사건"이다. 판 번호(caseId)를 서버가 오늘 날짜로만 받아서, 지난 날짜로 점수를 쌓는 일을 막는다
+  if (game === "word-chain" && caseId !== "wc-" + kstToday_().replace(/-/g, "")) return { status: "error", reason: "case" };
   var points = Number(data.points);
   if (points !== 1 && points !== 2 && points !== 3 && points !== 4 && points !== 5) return { status: "error", reason: "points" };
   var lost = Number(data.lost);
@@ -2043,7 +2060,8 @@ function handleGameResult_(data) {
     var today = kstToday_();
     if (!gameLearnedToday_(student.id, today)) return { status: "error", reason: "not_learned" };
     var st = getGameState_(student.id, today);
-    if (st.plays >= GAME_DAILY_LIMIT) return { status: "error", reason: "limit", plays: st.plays, limit: GAME_DAILY_LIMIT };
+    var gamePlays = (st.gp && st.gp[game]) || 0;
+    if (gamePlays >= GAME_DAILY_LIMIT) return { status: "error", reason: "limit", plays: gamePlays, limit: GAME_DAILY_LIMIT };
 
     var prev = st.best[caseId] || 0;
     var newBest = Math.max(prev, points);
@@ -2054,11 +2072,13 @@ function handleGameResult_(data) {
     getGameSheet_().appendRow([stamp, student.id, student.grade, student.cls, student.number, student.name,
       game, caseId, points > 1 ? "해결" : "실패", points, lost, data.hint ? "Y" : "", reward, playId]);
     st.plays++;
+    if (!st.gp) st.gp = {};
+    st.gp[game] = gamePlays + 1;
     st.best[caseId] = newBest;
     st.mileage += reward;
     cache.put("gs:" + student.id, JSON.stringify(st), 21600);
 
-    var res = gameStatusOf_(student, today, st, true);
+    var res = gameStatusOf_(student, today, st, true, game);
     res.gained = reward;
     res.newBest = newBest > prev;
     res.points = points;
@@ -2067,6 +2087,69 @@ function handleGameResult_(data) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* -------------------------------------------------------------------------
+   끝말잇기 낱말 확인 — 국립국어원 우리말샘 오픈 API(인증키: 스크립트 속성 OPENDICT_KEY)
+   - 학생이 쓴 낱말이 "표준 일반어 명사"인지 확인한다(방언·북한어·옛말·구·속담은 제외).
+   - 결과는 6시간 캐시에 담아 같은 낱말은 다시 묻지 않는다. 학생 한 명이 하루에 물을 수 있는 횟수도 제한한다.
+   - 인증키는 서버에만 있고 학생 화면에는 나가지 않는다.
+   ------------------------------------------------------------------------- */
+var WORD_CHECK_DAILY_PER_STUDENT = 300;
+
+function handleWordCheck_(p) {
+  var student = gameStudent_(p);
+  if (!student) return { status: "error", reason: "student" };
+  var word = String(p.word || "").replace(/\s/g, "");
+  if (!/^[가-힣]{2,7}$/.test(word)) return { status: "ok", valid: false };
+  var cache = CacheService.getScriptCache();
+  var ck = "wc:" + word;
+  var hit = cache.get(ck);
+  if (hit) return safeJsonParse_(hit) || { status: "error", reason: "network" };
+
+  var key = PropertiesService.getScriptProperties().getProperty("OPENDICT_KEY");
+  if (!key) return { status: "error", reason: "nokey" };
+  var qk = "wcq:" + student.id + ":" + kstToday_();
+  var used = Number(cache.get(qk) || 0);
+  if (used >= WORD_CHECK_DAILY_PER_STUDENT) return { status: "error", reason: "quota" };
+  cache.put(qk, String(used + 1), 86400);
+
+  var url = "https://opendict.korean.go.kr/api/search?key=" + encodeURIComponent(key) + "&q=" + encodeURIComponent(word) +
+    "&req_type=json&num=30&part=word&sort=dict&advanced=y&method=exact&type1=word";
+  var res;
+  try {
+    var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) return { status: "error", reason: "network" };
+    res = JSON.parse(resp.getContentText());
+  } catch (err) {
+    return { status: "error", reason: "network" };
+  }
+  var items = (res && res.channel && res.channel.item) || [];
+  if (!Array.isArray(items)) items = [items];
+  var valid = false, def = "";
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var s = Array.isArray(it.sense) ? it.sense[0] : it.sense;
+    if (!s) continue;
+    if (String(it.word).replace(/[-^ ]/g, "") !== word) continue;
+    if (s.pos !== "명사" || s.type !== "일반어") continue;
+    if (!valid) { valid = true; def = String(s.definition || "").slice(0, 90); }
+  }
+  var out = { status: "ok", valid: valid, def: def };
+  cache.put(ck, JSON.stringify(out), 21600);
+  return out;
+}
+
+/** 편집기에서 한 번 실행: 외부 연결 권한을 허용하고, 사전 연결이 되는지 확인한다(실행 로그에 결과가 나온다) */
+function testOpendict_() {
+  var key = PropertiesService.getScriptProperties().getProperty("OPENDICT_KEY");
+  if (!key) { Logger.log("OPENDICT_KEY 스크립트 속성이 없습니다."); return; }
+  var url = "https://opendict.korean.go.kr/api/search?key=" + encodeURIComponent(key) + "&q=" + encodeURIComponent("사과") +
+    "&req_type=json&num=10&part=word&advanced=y&method=exact&type1=word";
+  var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  var body = resp.getContentText();
+  var ok = /"word"\s*:\s*"사과"/.test(body);
+  Logger.log("응답 코드 " + resp.getResponseCode() + " · '사과' 조회: " + (ok ? "성공 ✅" : "실패 ❌ " + body.slice(0, 200)));
 }
 
 /** 게임기록 전체를 한 번 읽어 학생별·사건별로 집계 (관리자·마스터 화면용) */

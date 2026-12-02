@@ -180,7 +180,7 @@ function renderSidebar(){
     const gameLink = document.createElement("a");
     gameLink.className = "game-nav" + (currentId === "game" ? " active" : "");
     gameLink.href = "#game";
-    gameLink.innerHTML = `<span class="game-logo" aria-hidden="true">GAME</span><span class="game-nav-text"><b>게임</b><small>학습 후 하루 2사건</small></span><span class="game-nav-go">▶</span>`;
+    gameLink.innerHTML = `<span class="game-logo" aria-hidden="true">GAME</span><span class="game-nav-text"><b>게임</b><small>학습 후 게임마다 하루 2판</small></span><span class="game-nav-go">▶</span>`;
     nav.appendChild(gameLink);
   }
 

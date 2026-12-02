@@ -5,7 +5,8 @@
    ============================================================ */
 
 const GAME_LIST = [
-  { id: "chat-detective", icon: "🕵️", name: "수상한 단톡방", desc: "단톡방 대화에서 서로 맞지 않는 말을 찾아 사건을 해결해요.", url: "games/chat-detective/index.html" },
+  { id: "chat-detective", icon: "🕵️", name: "수상한 단톡방", desc: "단톡방 대화에서 서로 맞지 않는 말을 찾아 사건을 해결해요.", url: "games/chat-detective/index.html", unit: "사건" },
+  { id: "word-chain", icon: "🔤", name: "끝말잇기", desc: "컴퓨터와 번갈아 낱말을 이어요. 배운 어휘로 이으면 뜻도 알려 줘요.", url: "games/word-chain/index.html", unit: "판" },
 ];
 
 let GAME_STATUS_CACHE = null;    // 허브를 다시 열 때 깜빡임을 줄이기 위한 최근 상태
@@ -51,7 +52,7 @@ function renderGameRoute(content){
   content.appendChild(h1);
   const sub = document.createElement("p");
   sub.className = "page-sub";
-  sub.textContent = "오늘 학습을 마친 친구에게 열리는 보너스 게임이에요. 하루에 사건 2개까지 풀 수 있어요!";
+  sub.textContent = "오늘 학습을 마친 친구에게 열리는 보너스 게임이에요. 게임마다 하루에 2판까지 할 수 있어요!";
   content.appendChild(sub);
 
   const box = document.createElement("div");
@@ -74,6 +75,13 @@ function gameEsc(v){
   return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+/** 게임 하나의 오늘 남은 판 수(서버가 게임별로 센다). 옛 서버라 게임별 숫자가 없으면 수상한 단톡방만 안다 */
+function gameLeft(s, id){
+  if(s && s.byGame && s.byGame[id]) return s.byGame[id];
+  if(s && id === "chat-detective" && typeof s.playsLeft === "number") return { plays: s.plays, limit: s.limit, playsLeft: s.playsLeft };
+  return null;
+}
+
 function paintGameHub(box, s){
   const reward = (s && s.reward) || [0, 0, 2, 5];
   let banner;
@@ -94,25 +102,35 @@ function paintGameHub(box, s){
     banner = `<div class="card game-status game-status-lock"><div class="game-status-main">🔒 오늘 학습을 먼저 끝내면 열려요</div>
       <p class="game-note">오늘의 학습 회차를 완료하면 게임이 열려요. 15분이면 충분해요!</p>
       <a class="btn btn-primary" href="#${gameEsc(next)}">오늘 학습하러 가기</a></div>`;
-  } else if(s.playsLeft <= 0){
-    banner = `<div class="card game-status"><div class="game-status-main">🌙 오늘의 사건을 모두 풀었어요</div>
-      <p class="game-note">오늘 푼 사건 ${s.plays}/${s.limit}개 · 내일 또 만나요!</p>${gameStatsLine(s)}</div>`;
   } else {
-    open = true;
-    banner = `<div class="card game-status game-status-open"><div class="game-status-main">✅ 게임이 열렸어요!</div>
-      <p class="game-note">오늘 남은 사건 <b>${s.playsLeft}</b> / ${s.limit}개</p>${gameStatsLine(s)}</div>`;
+    const lefts = GAME_LIST.map(g => ({ g, l: gameLeft(s, g.id) })).filter(x => x.l);
+    const anyLeft = lefts.some(x => x.l.playsLeft > 0);
+    const line = lefts.map(x => `${x.g.icon} ${gameEsc(x.g.name)} <b>${x.l.playsLeft}</b>/${x.l.limit}${gameEsc(x.g.unit)}`).join(" · ");
+    if(!anyLeft){
+      banner = `<div class="card game-status"><div class="game-status-main">🌙 오늘의 게임을 모두 했어요</div>
+        <p class="game-note">${line} · 내일 또 만나요!</p>${gameStatsLine(s)}</div>`;
+    } else {
+      open = true;
+      banner = `<div class="card game-status game-status-open"><div class="game-status-main">✅ 게임이 열렸어요!</div>
+        <p class="game-note">오늘 남은 판 — ${line}</p>${gameStatsLine(s)}</div>`;
+    }
   }
 
   const rankCard = gameRankCard(GAME_RANK_CACHE);
-  const cards = GAME_LIST.map(g => `
-    <div class="card game-card${open ? "" : " game-card-off"}">
+  const cards = GAME_LIST.map(g => {
+    const l = gameLeft(s, g.id);
+    const gOpen = open && (s.status === "local" || (l && l.playsLeft > 0));
+    const done = open && s.status !== "local" && l && l.playsLeft <= 0;
+    return `
+    <div class="card game-card${gOpen ? "" : " game-card-off"}">
       <div class="game-card-ico">${g.icon}</div>
       <div class="game-card-body">
         <div class="game-card-name">${gameEsc(g.name)}</div>
         <div class="game-card-desc">${gameEsc(g.desc)}</div>
       </div>
-      ${open ? `<a class="btn btn-primary game-go" href="${gameEsc(g.url)}">시작 ▶</a>` : `<span class="game-lock">🔒</span>`}
-    </div>`).join("");
+      ${gOpen ? `<a class="btn btn-primary game-go" href="${gameEsc(g.url)}">시작 ▶</a>` : (done ? `<span class="game-lock" title="오늘 완료">🌙</span>` : `<span class="game-lock">🔒</span>`)}
+    </div>`;
+  }).join("");
 
   box.innerHTML = `${banner}
     <div class="game-section-title">플레이할 게임</div>
@@ -124,7 +142,8 @@ function paintGameHub(box, s){
         <li><b>하트 점수는 1~5점</b>이에요. 실수·힌트 없이 풀면 <b>5점</b>, 실수 1번이나 힌트 1번마다 1점씩 줄어요(해결하면 최저 2점). 실패해도 참여한 판은 <b>1점</b>이고, 게임에 참여하지 않으면 <b>0점</b>이에요.</li>
         <li>마일리지: 사건마다 새 최고 점수일 때만 쌓여요 — 3점 <b>+${reward[3]}P</b>, 4점 <b>+${reward[4]}P</b>, 5점 <b>+${reward[5]}P</b>(점수가 올라가면 차액만). 같은 사건을 반복해도 더 쌓이지 않아요.</li>
         <li>랭킹 점수는 <b>사건마다 가장 높은 점수의 합</b>이에요. 날마다 새로 나오는 "오늘의 사건"을 그날 풀어야 점수가 늘어요. 점수가 같으면 공동 순위예요.</li>
-        <li>해결하든 실패하든 사건 하나를 풀면 한 판으로 세요. 하루에 ${s.limit || 2}판까지예요.</li>
+        <li>해결하든 실패하든 사건(또는 한 판)을 끝내면 한 판으로 세요. 게임마다 하루에 ${s.limit || 2}판까지예요.</li>
+        <li><b>끝말잇기</b>는 낱말 6개를 이으면 성공이에요. 오늘 하루가 하나의 사건이라서, 오늘 두 판 중 가장 높은 점수만 남아요. 날마다 새로 시작해서 그날 하면 점수가 늘어요.</li>
         <li>점수를 모을수록 칭호가 올라가요: 🔍 수습 → 🕶️ 주니어(12점) → 🕵️ 베테랑(40점) → 🏅 명탐정(100점)</li>
         <li>게임으로 번 마일리지도 학습 마일리지와 같은 곳에 합쳐져요. 위클리 행운아 추첨에는 영향이 없어요.</li>
       </ul>
