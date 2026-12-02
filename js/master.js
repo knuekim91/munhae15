@@ -730,6 +730,27 @@ function renderMasterClasses(){
   }));
 }
 
+/** 학생 비밀번호를 기본값(2026)으로 되돌린다. 서버는 담임용 adminReset을 그대로 쓰고(마스터 비밀번호도 관리자 비밀번호로 통한다) */
+async function masterResetPassword(btn){
+  if(!MASTER) return;
+  const d = btn.dataset;
+  const who = `${d.grade}학년 ${d.cls}반 ${d.number}번 ${d.name}`;
+  if(!window.confirm(`${who} 학생의 비밀번호를 기본값(2026)으로 되돌릴까요?
+되돌리면 이전 비밀번호로는 로그인할 수 없어요.`)) return;
+  btn.disabled = true;
+  btn.textContent = "초기화 중...";
+  const result = await postToSheet({ action: "adminReset", adminPassword: MASTER.cred.pw, grade: d.grade, cls: d.cls, number: d.number });
+  if(result && result.status === "ok"){
+    btn.textContent = "완료!";
+    toast(`${who} 학생의 비밀번호를 초기화했어요. (기본값 2026)`);
+    setTimeout(() => { if(btn.isConnected){ btn.disabled = false; btn.textContent = "초기화"; } }, 3000);
+  } else {
+    btn.disabled = false;
+    btn.textContent = "초기화";
+    toast(result && result.reason === "admin_auth" ? "비밀번호가 맞지 않아 초기화하지 못했어요." : "초기화에 실패했어요. 잠시 뒤 다시 해 주세요.");
+  }
+}
+
 function masterStudentsInView(){
   const { data, view } = MASTER;
   let list = data.students;
@@ -780,10 +801,18 @@ function renderMasterStudents(){
       <td>${s.lucky}/5</td>
       <td>${s.lastActive ? masterEsc(s.lastActive) : "-"}</td>
       <td class="${s.missDays === null || s.missDays >= 3 ? "t-none" : ""}">${miss}</td>
+      <td><button type="button" class="btn btn-ghost master-btn master-reset" data-grade="${s.grade}" data-cls="${s.cls}" data-number="${s.number}" data-name="${masterEsc(s.name)}" title="이 학생의 비밀번호를 기본값(2026)으로 되돌려요">초기화</button></td>
     </tr>`;
   }).join("");
-  table.innerHTML = `<thead><tr><th>학번</th><th>이름</th><th>오늘</th><th>월 화 수 목 금</th><th>행운 자격</th><th>최근 활동</th><th>미활동</th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="7" class="master-empty">조건에 맞는 학생이 없어요.</td></tr>`}</tbody>`;
+  table.innerHTML = `<thead><tr><th>학번</th><th>이름</th><th>오늘</th><th>월 화 수 목 금</th><th>행운 자격</th><th>최근 활동</th><th>미활동</th><th>비밀번호</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="8" class="master-empty">조건에 맞는 학생이 없어요.</td></tr>`}</tbody>`;
+  if(!table.dataset.resetBound){                                    // 표는 다시 그려도 이벤트는 한 번만 연결
+    table.dataset.resetBound = "1";
+    table.addEventListener("click", e => {
+      const b = e.target.closest(".master-reset");
+      if(b && !b.disabled) masterResetPassword(b);
+    });
+  }
   masterFitStudentWrap(document.getElementById("masterStudentWrap"), MASTER.data.classes);
 }
 
