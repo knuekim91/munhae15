@@ -753,6 +753,8 @@ body.pre-login .mileage-chip{ display:none; }
 .master-wrap{ max-width:1080px; margin:0 auto; padding:16px 16px 56px; }
 .master-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
 .master-title{ font-size:20px; font-weight:900; }
+.master-titlebar{ display:flex; align-items:center; gap:12px; }
+.master-home{ padding:8px 14px; font-weight:800; }
 .master-tools{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .master-btn{ padding:8px 12px; font-size:13px; }
 .master-date, .master-select, .master-search{

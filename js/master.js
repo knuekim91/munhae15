@@ -109,7 +109,10 @@ function openMasterDashboard(cred, data){
   el.innerHTML = `
     <div class="master-wrap">
       <div class="master-head">
-        <div class="master-title">🛡️ 마스터</div>
+        <div class="master-titlebar">
+          <button class="btn btn-primary master-btn master-home" id="masterHomeBtn" type="button" title="마스터 화면을 닫고 메인(로그인) 화면으로 가요">🏠 홈</button>
+          <div class="master-title">🛡️ 마스터</div>
+        </div>
         <div class="master-tools">
           <div class="master-att-tools" id="masterAttTools">
             <input id="masterDate" class="master-date" type="date" aria-label="기준 날짜">
@@ -204,6 +207,7 @@ function openMasterDashboard(cred, data){
   document.addEventListener("keydown", masterEscHandler);
 
   document.getElementById("masterCloseBtn").addEventListener("click", closeMasterDashboard);
+  document.getElementById("masterHomeBtn").addEventListener("click", () => { closeMasterDashboard(); window.scrollTo(0, 0); });
   document.getElementById("masterRefreshBtn").addEventListener("click", () => masterReload(MASTER.data.date));
   document.getElementById("masterTodayBtn").addEventListener("click", () => masterReload(MASTER.data.today));
   document.getElementById("masterDate").addEventListener("change", e => { if(e.target.value) masterReload(e.target.value); });
