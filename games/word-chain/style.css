@@ -8,6 +8,11 @@
 .wc-start-name{ font-size:17px; font-weight:800; }
 .wc-start-sub{ font-size:13px; color:var(--text-dim); }
 
+/* 끝말잇기 아이콘: 이모지 🔤는 영문 abc로 보여서 한글 '가나'로 */
+.ico-ko{ display:inline-block; font-size:.62em; font-weight:900; letter-spacing:-.04em; line-height:1; padding:.28em .32em; border-radius:.4em; background:var(--accent-dim); color:var(--accent-text); vertical-align:middle; }
+.wc-start-ico .ico-ko, .game-card-ico .ico-ko{ font-size:20px; background:none; padding:0; }
+.top-title .ico-ko{ font-size:12.5px; margin-right:2px; }
+
 /* 판 화면 */
 .wc-meter{ display:flex; align-items:center; gap:10px; margin:0 0 10px; }
 .wc-meter-bar{ flex:1; height:10px; border-radius:999px; background:var(--bg-soft); overflow:hidden; }

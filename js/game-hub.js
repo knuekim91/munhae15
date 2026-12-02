@@ -6,7 +6,7 @@
 
 const GAME_LIST = [
   { id: "chat-detective", icon: "🕵️", name: "수상한 단톡방", desc: "단톡방 대화에서 서로 맞지 않는 말을 찾아 사건을 해결해요.", url: "games/chat-detective/index.html", unit: "사건" },
-  { id: "word-chain", icon: "🔤", name: "끝말잇기", desc: "컴퓨터와 번갈아 낱말을 이어요. 배운 어휘로 이으면 뜻도 알려 줘요.", url: "games/word-chain/index.html", unit: "판" },
+  { id: "word-chain", icon: '<span class="ico-ko">가나</span>', name: "끝말잇기", desc: "컴퓨터와 번갈아 낱말을 이어요. 배운 어휘로 이으면 뜻도 알려 줘요.", url: "games/word-chain/index.html", unit: "판" },
 ];
 
 let GAME_STATUS_CACHE = null;    // 허브를 다시 열 때 깜빡임을 줄이기 위한 최근 상태

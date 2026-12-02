@@ -994,6 +994,9 @@ td.master-cur{ background:var(--accent-dim); font-weight:800; color:var(--accent
 .game-card{ display:flex; align-items:center; gap:14px; }
 .game-card-off{ opacity:.55; }
 .game-card-ico{ font-size:32px; width:56px; height:56px; border-radius:18px; background:var(--accent-dim); display:flex; align-items:center; justify-content:center; flex:none; }
+/* 끝말잇기 아이콘: 이모지 🔤는 영문 abc로 보여서 한글 '가나'로 */
+.ico-ko{ display:inline-block; font-size:.62em; font-weight:900; letter-spacing:-.04em; line-height:1; padding:.28em .32em; border-radius:.4em; background:var(--accent-dim); color:var(--accent-text); vertical-align:middle; }
+.game-card-ico .ico-ko{ font-size:21px; background:none; padding:0; }
 .game-card-body{ flex:1; min-width:0; }
 .game-card-name{ font-size:17px; font-weight:800; }
 .game-card-desc{ font-size:13.5px; color:var(--text-dim); }

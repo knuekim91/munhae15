@@ -167,7 +167,7 @@
       <p class="lead">컴퓨터와 번갈아 낱말을 이어 보세요. <b>학습한 어휘</b>로 이으면 뜻도 알려 줘요!</p>
       ${statusBanner()}
       <button class="wc-start-card${open ? "" : " locked"}" id="startBtn" type="button">
-        <span class="wc-start-ico">🔤</span>
+        <span class="wc-start-ico"><span class="ico-ko">가나</span></span>
         <span class="wc-start-body">
           <span class="wc-start-name">오늘의 끝말잇기</span><br>
           <span class="wc-start-sub">낱말 ${TARGET}개를 이으면 성공 · 하트 3개</span>

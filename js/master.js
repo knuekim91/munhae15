@@ -515,10 +515,10 @@ function masterGameStudents(){
   });
 }
 
-/** 사건ID를 사람이 읽기 쉽게: wc-20261202 → 🔤 끝말잇기 12/02, daily-… → 🎲 오늘의 사건 */
+/** 사건ID를 사람이 읽기 쉽게: wc-20261202 → 끝말잇기 12/02, daily-… → 🎲 오늘의 사건 */
 function masterCaseLabel(id){
   const m = /^wc-\d{4}(\d{2})(\d{2})$/.exec(String(id));
-  if(m) return `🔤 끝말잇기 ${m[1]}/${m[2]}`;
+  if(m) return `끝말잇기 ${m[1]}/${m[2]}`;
   const d = /^daily-\d{4}(\d{2})(\d{2})$/.exec(String(id));
   if(d) return `🎲 오늘의 사건 ${d[1]}/${d[2]}`;
   return String(id);
