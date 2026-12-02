@@ -18,6 +18,7 @@ function queuePending(payload){
 }
 
 function sendToSheet(payload){
+  if(typeof isPreview === "function" && isPreview()) return;   // 관리자 미리보기: 기록을 남기지 않는다
   const url = endpointUrl();
   if(!url){ queuePending(payload); return; }
   fetch(url, { method: "POST", body: JSON.stringify(payload) })
@@ -32,6 +33,7 @@ function sendToSheet(payload){
 async function postToSheet(payload, retries = 2){
   const url = endpointUrl();
   if(!url) return null;
+  if(typeof isPreview === "function" && isPreview() && !/^(master|admin)/.test(String(payload && payload.action))) return { status: "error", reason: "preview" };
   for(let attempt = 0; attempt <= retries; attempt++){
     try{
       const res = await fetch(url, { method: "POST", body: JSON.stringify(payload) });

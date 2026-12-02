@@ -20,7 +20,9 @@
   /* ---------- 학생 · 서버 ---------- */
   const ENDPOINT = ((typeof APP_CONFIG !== "undefined" && APP_CONFIG.SHEET_WEBAPP_URL) || "").trim();
   let student = null;
-  try { student = JSON.parse(localStorage.getItem("moonhae15_student")); } catch (e) {}
+  let preview = false;
+  try { student = JSON.parse(sessionStorage.getItem("moonhae15_preview")); preview = !!student; } catch (e) {}   // 관리자 미리보기(이 탭)
+  if (!student) { try { student = JSON.parse(localStorage.getItem("moonhae15_student")); } catch (e) {} }
 
   async function apiStatus() {
     if (!ENDPOINT) return { status: "local" };
@@ -357,6 +359,11 @@
     if (isLocal()) {
       if (points > (store.best[id] || 0)) { store.best[id] = points; save(); }
       rewardLine("🧪 시험 모드라 기록하지 않아요.");
+      endButtons(true);
+      return;
+    }
+    if (preview) {
+      rewardLine("👁️ 관리자 미리보기라 기록하지 않아요.");
       endButtons(true);
       return;
     }

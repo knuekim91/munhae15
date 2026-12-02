@@ -184,6 +184,11 @@ async function renderExamRoute(content, examId){
     return;
   }
 
+  if(isPreview()){
+    exMessageCard(content, "👁️", "미리보기에서는 시험을 볼 수 없어요", "학생의 시험 기록이 바뀌지 않도록 막아 두었어요.", [{ label: "돌아가기", onClick: exGoHome }]);
+    return;
+  }
+
   const start = async (password) => {
     exMessageCard(content, "⏳", `${name} 불러오는 중...`, "잠시만 기다려 주세요.");
     const token = exLsGet(exTokenKey(examId));

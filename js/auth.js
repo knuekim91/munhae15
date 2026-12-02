@@ -7,12 +7,61 @@
 
 const STUDENT_KEY = "moonhae15_student";
 
+/* ---- 관리자 미리보기: 마스터가 학생 학습 화면을 "보기만" 하는 모드 ----
+   이 탭(sessionStorage)에서만 켜지고, 학생 기록·마일리지·게임·시험은 서버와 이 기기에 남기지 않는다.
+   진도·메모는 이 탭의 sessionStorage에만 임시 저장되고, 탭을 닫거나 '미리보기 끝내기'를 누르면 사라진다. */
+const PREVIEW_KEY = "moonhae15_preview";
+function previewStudent(){
+  try{ return JSON.parse(sessionStorage.getItem(PREVIEW_KEY)); }
+  catch(e){ return null; }
+}
+function isPreview(){ return !!previewStudent(); }
+/** 진도·메모처럼 이 기기에 저장하는 값의 저장소(미리보기에서는 탭 임시 저장소) */
+function dataStore(){ return isPreview() ? sessionStorage : localStorage; }
+
 function getStudent(){
+  const p = previewStudent();
+  if(p) return p;
   try{ return JSON.parse(localStorage.getItem(STUDENT_KEY)); }
   catch(e){ return null; }
 }
-function setStudent(s){ localStorage.setItem(STUDENT_KEY, JSON.stringify(s)); }
-function clearStudent(){ localStorage.removeItem(STUDENT_KEY); }
+function setStudent(s){ if(isPreview()) return; localStorage.setItem(STUDENT_KEY, JSON.stringify(s)); }
+function clearStudent(){ if(isPreview()) return; localStorage.removeItem(STUDENT_KEY); }
+
+function startPreview(grade, cls, number, name){
+  const id = `${grade}${cls}${String(number).padStart(2, "0")}`;
+  try{
+    sessionStorage.setItem(PREVIEW_KEY, JSON.stringify({ id, grade: String(grade), cls: String(cls), number: String(number), name: name || "", loginAt: new Date().toISOString(), preview: true }));
+  }catch(e){ return false; }
+  if(typeof closeMasterDashboard === "function") closeMasterDashboard();
+  if(typeof closeAdminModal === "function") closeAdminModal();
+  document.body.classList.remove("pre-login");
+  location.hash = "";
+  startApp();
+  return true;
+}
+function exitPreview(){
+  try{
+    Object.keys(sessionStorage).filter(k => k.indexOf("moonhae15_progress_") === 0 || k.indexOf("moonhae15_x_") === 0).forEach(k => sessionStorage.removeItem(k));
+    sessionStorage.removeItem(PREVIEW_KEY);
+  }catch(e){}
+  location.reload();
+}
+function renderPreviewBar(){
+  let bar = document.getElementById("previewBar");
+  const p = previewStudent();
+  if(!p){ if(bar) bar.remove(); document.body.classList.remove("has-preview"); return; }
+  if(!bar){
+    bar = document.createElement("div");
+    bar.id = "previewBar";
+    bar.className = "preview-bar";
+    document.body.appendChild(bar);
+  }
+  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  bar.innerHTML = `<span>👁️ <b>관리자 미리보기</b> · ${p.grade}학년 ${p.cls}반 ${p.number}번 ${esc(p.name)} <em>기록은 저장되지 않아요</em></span><button type="button" id="previewExitBtn">미리보기 끝내기</button>`;
+  document.getElementById("previewExitBtn").addEventListener("click", exitPreview);
+  document.body.classList.add("has-preview");
+}
 
 function sheetConnected(){
   return typeof APP_CONFIG !== "undefined" && !!APP_CONFIG.SHEET_WEBAPP_URL;

@@ -39,14 +39,14 @@ function loadProgress(){
   const key = progressKey();
   if(!key) return { completed:{}, scores:{}, streak:0, lastDate:null, mileage:0 };
   try{
-    return JSON.parse(localStorage.getItem(key)) || { completed:{}, scores:{}, streak:0, lastDate:null, mileage:0 };
+    return JSON.parse(dataStore().getItem(key)) || { completed:{}, scores:{}, streak:0, lastDate:null, mileage:0 };
   }catch(e){
     return { completed:{}, scores:{}, streak:0, lastDate:null, mileage:0 };
   }
 }
 function saveProgress(p){
   const key = progressKey();
-  if(key) localStorage.setItem(key, JSON.stringify(p));
+  if(key) dataStore().setItem(key, JSON.stringify(p));
 }
 let PROGRESS = { completed:{}, scores:{}, streak:0, lastDate:null, mileage:0 };
 
@@ -647,8 +647,8 @@ function extraKey(dayId, x, sub){
   const s = (typeof getStudent === "function" && getStudent()) || {};
   return `moonhae15_x_${s.id || "anon"}_${dayId}_${x.id}${sub === undefined ? "" : "_" + sub}`;
 }
-function extraLoad(key){ try{ return localStorage.getItem(key) || ""; }catch(e){ return ""; } }
-function extraSave(key, v){ try{ localStorage.setItem(key, v); }catch(e){} }
+function extraLoad(key){ try{ return dataStore().getItem(key) || ""; }catch(e){ return ""; } }
+function extraSave(key, v){ try{ dataStore().setItem(key, v); }catch(e){} }
 
 function renderExtras(content, day, data, place){
   (data.extras || [])
@@ -864,6 +864,7 @@ function afterSplash(){
 }
 
 function startApp(){
+  renderPreviewBar();
   PROGRESS = loadProgress();
   initMobileNav();
   renderProfileChip();

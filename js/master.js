@@ -111,6 +111,7 @@ function openMasterDashboard(cred, data){
       <div class="master-head">
         <div class="master-titlebar">
           <button class="btn btn-primary master-btn master-home" id="masterHomeBtn" type="button" title="마스터 화면을 닫고 메인(로그인) 화면으로 가요">🏠 홈</button>
+          <button class="btn btn-ghost master-btn" id="masterPreviewBtn" type="button" title="학생이 보는 학습 화면을 기록 없이 미리 봐요">🎓 학생 화면</button>
           <div class="master-title">🛡️ 마스터</div>
         </div>
         <div class="master-tools">
@@ -208,6 +209,7 @@ function openMasterDashboard(cred, data){
 
   document.getElementById("masterCloseBtn").addEventListener("click", closeMasterDashboard);
   document.getElementById("masterHomeBtn").addEventListener("click", () => { closeMasterDashboard(); window.scrollTo(0, 0); });
+  document.getElementById("masterPreviewBtn").addEventListener("click", () => masterOpenPreviewDialog());
   document.getElementById("masterRefreshBtn").addEventListener("click", () => masterReload(MASTER.data.date));
   document.getElementById("masterTodayBtn").addEventListener("click", () => masterReload(MASTER.data.today));
   document.getElementById("masterDate").addEventListener("change", e => { if(e.target.value) masterReload(e.target.value); });
@@ -730,6 +732,57 @@ function renderMasterClasses(){
   }));
 }
 
+/** 학생 학습 화면을 "기록 없이" 미리 본다(관리자 미리보기). 마스터 화면은 닫히고, 끝내면 로그인 화면으로 돌아간다. */
+function masterStartPreview(grade, cls, number, name){
+  if(!MASTER) return;
+  if(typeof startPreview !== "function" || !startPreview(grade, cls, number, name)){
+    toast("미리보기를 열지 못했어요. 브라우저 설정에서 저장소가 막혀 있는지 확인해 주세요.");
+  }
+}
+
+function masterOpenPreviewDialog(){
+  if(!MASTER || document.getElementById("masterPreviewDlg")) return;
+  const d = document.createElement("div");
+  d.id = "masterPreviewDlg";
+  d.className = "master-dlg-back";
+  d.innerHTML = `
+    <div class="master-dlg" role="dialog" aria-modal="true" aria-label="학생 화면 미리보기">
+      <h3>🎓 학생 화면으로 보기</h3>
+      <p>보고 싶은 학생의 학년·반·번호를 적어 주세요. 학생이 보는 학습 화면을 그대로 보여 주고, <b>기록·마일리지·게임·시험은 저장하지 않아요.</b></p>
+      <div class="master-dlg-grid">
+        <label>학년<input id="mpGrade" type="number" min="1" max="3" inputmode="numeric" placeholder="1"></label>
+        <label>반<input id="mpCls" type="number" min="1" max="9" inputmode="numeric" placeholder="1"></label>
+        <label>번호<input id="mpNum" type="number" min="1" max="99" inputmode="numeric" placeholder="2"></label>
+      </div>
+      <div class="login-error" id="mpErr" hidden></div>
+      <div class="master-dlg-btns">
+        <button type="button" class="btn btn-ghost" id="mpCancel">취소</button>
+        <button type="button" class="btn btn-primary" id="mpGo">학생 화면 열기</button>
+      </div>
+    </div>`;
+  document.getElementById("masterOverlay").appendChild(d);
+  const close = () => d.remove();
+  const go = () => {
+    const g = document.getElementById("mpGrade").value.trim();
+    const c = document.getElementById("mpCls").value.trim();
+    const n = document.getElementById("mpNum").value.trim();
+    const err = document.getElementById("mpErr");
+    const s = MASTER.data.students.find(x => String(x.grade) === g && String(x.cls) === c && String(x.number) === String(Number(n)));
+    if(!g || !c || !n || !s){
+      err.textContent = !g || !c || !n ? "학년, 반, 번호를 모두 적어 주세요." : "명렬에서 찾을 수 없는 학번이에요. 다시 확인해 주세요.";
+      err.hidden = false;
+      return;
+    }
+    close();
+    masterStartPreview(s.grade, s.cls, s.number, s.name);
+  };
+  d.addEventListener("click", e => { if(e.target === d) close(); });
+  document.getElementById("mpCancel").addEventListener("click", close);
+  document.getElementById("mpGo").addEventListener("click", go);
+  d.querySelectorAll("input").forEach(i => i.addEventListener("keydown", e => { if(e.key === "Enter") go(); else if(e.key === "Escape") close(); }));
+  document.getElementById("mpGrade").focus();
+}
+
 /** 학생 비밀번호를 기본값(2026)으로 되돌린다. 서버는 담임용 adminReset을 그대로 쓰고(마스터 비밀번호도 관리자 비밀번호로 통한다) */
 async function masterResetPassword(btn){
   if(!MASTER) return;
@@ -801,14 +854,17 @@ function renderMasterStudents(){
       <td>${s.lucky}/5</td>
       <td>${s.lastActive ? masterEsc(s.lastActive) : "-"}</td>
       <td class="${s.missDays === null || s.missDays >= 3 ? "t-none" : ""}">${miss}</td>
+      <td><button type="button" class="btn btn-ghost master-btn master-view" data-grade="${s.grade}" data-cls="${s.cls}" data-number="${s.number}" data-name="${masterEsc(s.name)}" title="이 학생이 보는 학습 화면을 기록 없이 미리 봐요">👁️ 보기</button></td>
       <td><button type="button" class="btn btn-ghost master-btn master-reset" data-grade="${s.grade}" data-cls="${s.cls}" data-number="${s.number}" data-name="${masterEsc(s.name)}" title="이 학생의 비밀번호를 기본값(2026)으로 되돌려요">초기화</button></td>
     </tr>`;
   }).join("");
-  table.innerHTML = `<thead><tr><th>학번</th><th>이름</th><th>오늘</th><th>월 화 수 목 금</th><th>행운 자격</th><th>최근 활동</th><th>미활동</th><th>비밀번호</th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="8" class="master-empty">조건에 맞는 학생이 없어요.</td></tr>`}</tbody>`;
+  table.innerHTML = `<thead><tr><th>학번</th><th>이름</th><th>오늘</th><th>월 화 수 목 금</th><th>행운 자격</th><th>최근 활동</th><th>미활동</th><th>학생 화면</th><th>비밀번호</th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="9" class="master-empty">조건에 맞는 학생이 없어요.</td></tr>`}</tbody>`;
   if(!table.dataset.resetBound){                                    // 표는 다시 그려도 이벤트는 한 번만 연결
     table.dataset.resetBound = "1";
     table.addEventListener("click", e => {
+      const v = e.target.closest(".master-view");
+      if(v){ masterStartPreview(v.dataset.grade, v.dataset.cls, v.dataset.number, v.dataset.name); return; }
       const b = e.target.closest(".master-reset");
       if(b && !b.disabled) masterResetPassword(b);
     });
