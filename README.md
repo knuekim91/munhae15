@@ -318,3 +318,4 @@ REST API 키, OAuth 설정 같은 건 전혀 필요 없습니다 — Claude 쪽�
 - 콘텐츠: `data/subjects/` — 새 파일을 만들면 `index.html`에 스크립트를 추가합니다.
 - 기록: 일자ID가 `kg-`로 시작하며 시트의 **교과기록** 탭에 쌓입니다(`gas/Code.gs` 재배포 필요). 마일리지와 점수 기록에는 포함되고, 진도율·연속 학습일·행운아 추첨·게임 열림에는 포함되지 않습니다.
 - 하루 제한: 과목마다 하루 1회차로, 기본 과정의 하루 1회차와 따로 셉니다.
+- 학생 활동지: `python worksheets/subjects/generate_subject.py` 가 앱 문항을 읽어 `worksheets/subjects/`에 만듭니다(Day당 A4 1쪽 + 5일 모음 PDF). 메뉴 링크는 `data/subjects.js`의 `worksheet` 값입니다. 기본 문해력 학습지 모음과는 별개입니다.

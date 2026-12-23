@@ -9,6 +9,7 @@ const SUBJECT_PREFIX = "kg-";
 
 const SUBJECTS = [
   { id: "cm1", name: "공통수학1", grades: ["1"], color: "#3d8bff", published: true,
+    worksheet: "worksheets/subjects/공통수학1_0주차_활동지.pdf",
     weeks: [ { week: 0, title: "첫걸음 어휘" } ] },
 ];
 

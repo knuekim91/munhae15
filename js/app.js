@@ -265,6 +265,17 @@ function renderSidebar(){
     head.className = "week-head exam-section-head subject-section-head";
     head.innerHTML = `<span class="week-title">📐 교과 문해력</span>`;
     nav.appendChild(head);
+    mySubjects.filter(s => s.worksheet).forEach(s => {
+      const link = document.createElement("a");
+      link.className = "day-item resource-file-item";
+      link.href = encodeURI(s.worksheet);
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.innerHTML = `
+        <span class="day-type-icon">📁</span>
+        <span class="day-label">${s.name} 활동지 (PDF)</span>`;
+      nav.appendChild(link);
+    });
     mySubjects.forEach(s => buildSubjectWeeks(s).forEach(wk => {
       nav.appendChild(buildWeekGroup(wk, currentId, s.published ? "" : ` <span class="exam-badge">미공개</span>`));
     }));
@@ -382,7 +393,7 @@ function router(){
     renderCrumb(content, day);
     renderPlaceholder(content, day);
   } else {
-    if(!day.subject) renderWorksheetTip(content); // 교과 문해력은 인쇄 학습지가 없다
+    if(!day.subject) renderWorksheetTip(content); // 교과 문해력 활동지는 메뉴의 별도 링크로 연다
     renderCrumb(content, day);
     if(day.type === "learn"){
       renderLearnDay(content, day, data);
