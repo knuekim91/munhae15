@@ -72,7 +72,19 @@ function showBonusMileage(amount){
   }, 2600);
 }
 
-function todayStr(){ return new Date().toISOString().slice(0,10); }
+/* 날짜는 한국 시각(UTC+9) 기준 — UTC로 계산하면 오전 9시에 날짜가 바뀐다 */
+function kstDateStr(ms){ return new Date(ms + 9 * 3600 * 1000).toISOString().slice(0,10); }
+function todayStr(){ return kstDateStr(Date.now()); }
+
+/* lastDate에서 오늘로 연속 학습이 이어지는지 여부.
+   lastDateKst와 다른 lastDate는 예전 방식(UTC)으로 저장한 값이라, 오전 9시 전에 학습했다면
+   실제보다 하루 이르다. 학생의 연속 기록이 끊기지 않도록 그런 값은 그저께까지 인정한다. */
+function streakContinues(){
+  const now = Date.now();
+  if(PROGRESS.lastDate === kstDateStr(now - 864e5)) return true;
+  const utcRecord = PROGRESS.lastDateKst !== PROGRESS.lastDate;
+  return utcRecord && PROGRESS.lastDate === kstDateStr(now - 2 * 864e5);
+}
 
 /* 오늘 이미 다른 회차를 완료해서, 새 회차(dayId)를 오늘 더 진행할 수 없는지 여부 */
 function dailyLimitBlocks(dayId){
@@ -107,10 +119,10 @@ function markComplete(dayId, score){
       PROGRESS.subjectLast = Object.assign({}, PROGRESS.subjectLast, { [sub]: { date: today, id: dayId } });
     } else {
       if(PROGRESS.lastDate !== today){
-        const yest = new Date(Date.now() - 864e5).toISOString().slice(0,10);
-        PROGRESS.streak = (PROGRESS.lastDate === yest) ? (PROGRESS.streak||0) + 1 : 1;
+        PROGRESS.streak = streakContinues() ? (PROGRESS.streak||0) + 1 : 1;
       }
       PROGRESS.lastDate = today;
+      PROGRESS.lastDateKst = today; // 이 lastDate가 한국 날짜라는 표시
       PROGRESS.lastCompletedId = dayId;
     }
 
