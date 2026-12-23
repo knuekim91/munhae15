@@ -78,6 +78,12 @@ function todayStr(){ return new Date().toISOString().slice(0,10); }
 function dailyLimitBlocks(dayId){
   if(PROGRESS.completed[dayId]) return false; // 이미 완료한 회차는 다시 봐도 무방
   const today = todayStr();
+  const sub = subjectIdOf(dayId);
+  if(sub){ // 교과 문해력은 과목마다 따로 하루 1회차 (관리자 미리보기는 제한 없음)
+    if(isPreview()) return false;
+    const last = (PROGRESS.subjectLast || {})[sub];
+    return !!last && last.date === today && last.id !== dayId;
+  }
   return PROGRESS.lastDate === today && !!PROGRESS.lastCompletedId && PROGRESS.lastCompletedId !== dayId;
 }
 
@@ -96,12 +102,17 @@ function markComplete(dayId, score){
   let mileageEarned = 0;
   let bonusMileage = 0;
   if(!already){
-    if(PROGRESS.lastDate !== today){
-      const yest = new Date(Date.now() - 864e5).toISOString().slice(0,10);
-      PROGRESS.streak = (PROGRESS.lastDate === yest) ? (PROGRESS.streak||0) + 1 : 1;
+    const sub = subjectIdOf(dayId);
+    if(sub){ // 교과 문해력은 연속 학습일·기본 과정의 하루 제한에 섞지 않는다
+      PROGRESS.subjectLast = Object.assign({}, PROGRESS.subjectLast, { [sub]: { date: today, id: dayId } });
+    } else {
+      if(PROGRESS.lastDate !== today){
+        const yest = new Date(Date.now() - 864e5).toISOString().slice(0,10);
+        PROGRESS.streak = (PROGRESS.lastDate === yest) ? (PROGRESS.streak||0) + 1 : 1;
+      }
+      PROGRESS.lastDate = today;
+      PROGRESS.lastCompletedId = dayId;
     }
-    PROGRESS.lastDate = today;
-    PROGRESS.lastCompletedId = dayId;
 
     mileageEarned = MILEAGE_BASE + (score === 100 ? MILEAGE_PERFECT_BONUS : 0);
     if(Math.random() < MILEAGE_BONUS_CHANCE){
@@ -120,13 +131,14 @@ function markComplete(dayId, score){
 
 /* 학습 완료 후 "다음 학습으로" 이동 버튼 / 안내 문구 */
 function appendNextAction(row, dayId){
-  const nextId = (typeof nextDayId === "function") ? nextDayId(dayId) : null;
+  const sub = subjectIdOf(dayId);
+  const nextId = sub ? nextSubjectDayId(dayId) : nextDayId(dayId);
   const note = document.createElement("div");
   note.className = "page-sub";
   note.style.margin = "12px 0 0";
 
   if(!nextId){
-    note.textContent = "🎉 모든 커리큘럼을 완료했어요!";
+    note.textContent = sub ? "🎉 이 과목의 낱말 학습을 모두 완료했어요!" : "🎉 모든 커리큘럼을 완료했어요!";
     row.parentNode.insertBefore(note, row.nextSibling);
     return;
   }
@@ -148,7 +160,7 @@ function totalDayCount(){
 
 function updateHeader(){
   const total = totalDayCount();
-  const done = Object.keys(PROGRESS.completed).length;
+  const done = Object.keys(PROGRESS.completed).filter(id => !subjectIdOf(id)).length; // 교과 문해력은 전체 진도에서 뺀다
   const pct = Math.round((done/total)*100);
   document.getElementById("globalProgressBar").style.width = pct + "%";
   document.getElementById("globalProgressLabel").textContent = `${done} / ${total}일`;
@@ -235,7 +247,25 @@ function renderSidebar(){
     nav.appendChild(examGroup);
   }
 
-  CURRICULUM.forEach(wk => {
+  const mySubjects = subjectsForStudent(getStudent());
+  if(mySubjects.length){
+    const head = document.createElement("div");
+    head.className = "week-head exam-section-head subject-section-head";
+    head.innerHTML = `<span class="week-title">📐 교과 문해력</span>`;
+    nav.appendChild(head);
+    mySubjects.forEach(s => buildSubjectWeeks(s).forEach(wk => {
+      nav.appendChild(buildWeekGroup(wk, currentId, s.published ? "" : ` <span class="exam-badge">미공개</span>`));
+    }));
+    const mainHead = document.createElement("div");
+    mainHead.className = "week-head exam-section-head";
+    mainHead.innerHTML = `<span class="week-title">📖 문해력 15분</span>`;
+    nav.appendChild(mainHead);
+  }
+
+  CURRICULUM.forEach(wk => nav.appendChild(buildWeekGroup(wk, currentId)));
+}
+
+function buildWeekGroup(wk, currentId, badge){
     const group = document.createElement("div");
     group.className = "week-group";
     const containsCurrent = wk.days.some(d => d.id === currentId);
@@ -247,7 +277,7 @@ function renderSidebar(){
     head.className = "week-head";
     head.innerHTML = `
       <span class="week-badge">${wk.week}주</span>
-      <span class="week-title">${wk.topic.title}${wk.exam ? ` <span class="exam-badge">📝 ${wk.exam.label}</span>` : ""}</span>
+      <span class="week-title">${wk.topic.title}${wk.exam ? ` <span class="exam-badge">📝 ${wk.exam.label}</span>` : ""}${badge || ""}</span>
       <span class="week-meta">${doneCount}/${wk.days.length}</span>
       <span class="week-chevron">›</span>`;
     head.addEventListener("click", () => group.classList.toggle("open"));
@@ -269,8 +299,7 @@ function renderSidebar(){
       list.appendChild(item);
     });
     group.appendChild(list);
-    nav.appendChild(group);
-  });
+    return group;
 }
 
 /* ---------------- mobile sidebar toggle ---------------- */
@@ -341,7 +370,7 @@ function router(){
     renderCrumb(content, day);
     renderPlaceholder(content, day);
   } else {
-    renderWorksheetTip(content);
+    if(!day.subject) renderWorksheetTip(content); // 교과 문해력은 인쇄 학습지가 없다
     renderCrumb(content, day);
     if(day.type === "learn"){
       renderLearnDay(content, day, data);
@@ -363,6 +392,14 @@ function renderWorksheetTip(content){
 }
 
 function renderCrumb(content, day){
+  const subject = day.subject ? getSubject(day.subject) : null;
+  if(subject){
+    const c = document.createElement("div");
+    c.className = "crumb";
+    c.innerHTML = `<span class="unit-chip" style="background:${subject.color}">교과 문해력 · ${subject.name}</span><span>${day.week}주차</span>`;
+    content.appendChild(c);
+    return;
+  }
   const unit = day.unit ? getUnit(day.unit) : null;
   const crumb = document.createElement("div");
   crumb.className = "crumb";

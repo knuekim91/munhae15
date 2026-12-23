@@ -5,6 +5,8 @@
  */
 
 var SHEET_NAME = "기록";
+// 📐 교과 문해력(일자ID "kg-…")은 따로 쌓는다. 진도율·행운아·게임 열림은 기본 "기록"만 본다.
+var SUBJECT_SHEET_NAME = "교과기록";
 var HEADER = ["기록시각(KST)", "학번코드", "학년", "반", "번호", "이름", "주차", "일자ID", "영역", "주제", "유형", "점수", "마일리지"];
 
 var WINNER_SHEET_NAME = "위클리행운아";
@@ -92,8 +94,7 @@ function doGet(e) {
 
 /** 특정 학생(학번코드)의 점수가 있는 기록만 시간순으로 반환 */
 function getHistory_(studentId) {
-  var sheet = getSheet_();
-  var values = sheet.getDataRange().getValues();
+  var values = getSheet_().getDataRange().getValues().concat(getSubjectRows_());
   var records = [];
   for (var i = 1; i < values.length; i++) {
     var row = values[i];
@@ -127,8 +128,26 @@ function getSheet_() {
   return sheet;
 }
 
+/** "교과기록" 탭 (없으면 만든다) */
+function getSubjectSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SUBJECT_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SUBJECT_SHEET_NAME);
+    sheet.appendRow(HEADER);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/** 교과기록의 데이터 줄(머리글 제외). 탭이 아직 없으면 빈 배열 */
+function getSubjectRows_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SUBJECT_SHEET_NAME);
+  return sheet ? sheet.getDataRange().getValues().slice(1) : [];
+}
+
 function appendRow_(data) {
-  var sheet = getSheet_();
+  var sheet = /^kg-/.test(String(data.dayId || "")) ? getSubjectSheet_() : getSheet_();
   var kstTime = data.timestamp
     ? Utilities.formatDate(new Date(data.timestamp), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss")
     : Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
@@ -642,9 +661,9 @@ function handleAdminStatus_(data) {
   return { status: "ok", list: list, lucky: lucky };
 }
 
-/** 학번코드별 누적 마일리지 합계 (기록 시트 "마일리지" 열 기준) */
+/** 학번코드별 누적 마일리지 합계 (기록 + 교과기록 시트의 "마일리지" 열) */
 function getMileageTotals_() {
-  var values = getSheet_().getDataRange().getValues();
+  var values = getSheet_().getDataRange().getValues().concat(getSubjectRows_());
   var totals = {};
   for (var i = 1; i < values.length; i++) {
     var row = values[i];

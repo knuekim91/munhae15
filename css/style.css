@@ -212,6 +212,7 @@ a{ color:inherit; }
 .exam-group{ margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border); }
 .exam-section-head{ cursor:default; }
 .exam-section-head:hover{ background:none; }
+.subject-section-head .week-title{ color:var(--accent-text); }
 .exam-file-item{ text-decoration:none; }
 .exam-file-item.exam-wait{ opacity:.45; cursor:default; }
 .exam-file-item.exam-wait:hover{ background:none; color:var(--text-dim); }

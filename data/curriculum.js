@@ -129,7 +129,7 @@ function findDay(dayId) {
     const d = wk.days.find(x => x.id === dayId);
     if (d) return d;
   }
-  return null;
+  return typeof findSubjectDay === "function" ? findSubjectDay(dayId) : null; // 교과 문해력 회차
 }
 
 /* 콘텐츠가 있는 회차만 순서대로 나열한 id 목록 */
