@@ -8,7 +8,7 @@
 const SUBJECT_PREFIX = "kg-";
 
 const SUBJECTS = [
-  { id: "cm1", name: "공통수학1", grades: ["1"], color: "#3d8bff", published: false,
+  { id: "cm1", name: "공통수학1", grades: ["1"], color: "#3d8bff", published: true,
     weeks: [ { week: 0, title: "첫걸음 어휘" } ] },
 ];
 
