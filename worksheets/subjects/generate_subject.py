@@ -7,7 +7,7 @@
   <과목이름>_N주차_DayK_활동지.docx / .pdf   (Day마다 A4 1쪽)
   <과목이름>_N주차_활동지.pdf               (5일 모음, 앱 메뉴 링크가 여는 파일)
 
-사용법:  python generate_subject.py
+사용법:  python generate_subject.py [--only soc1-w00.js]
 PDF 변환에는 Microsoft Word, JS를 읽는 데에는 node 가 필요하다.
 """
 import json
@@ -26,9 +26,18 @@ import generate_v2 as v2
 from docx.shared import Pt, Cm
 from docx.enum.text import WD_TAB_ALIGNMENT
 
-SHEETS = [{"data": "cm1-w00.js", "subject": "공통수학1", "grade": 1, "week": 0, "topic": "첫걸음 어휘"}]
-TAGS = {1: "학습① 다항식", 2: "학습② 방정식과 부등식", 3: "학습③ 경우의 수와 행렬",
-        4: "종합 점검", 5: "주간 복습"}
+SHEETS = [
+    {"data": "cm1-w00.js", "subject": "공통수학1", "grade": 1, "week": 0, "topic": "첫걸음 어휘",
+     "field": "수학", "units": ["다항식", "방정식과 부등식", "경우의 수와 행렬"]},
+    {"data": "soc1-w00.js", "subject": "통합사회1", "grade": 1, "week": 0, "topic": "첫걸음 어휘",
+     "field": "사회", "units": ["통합적 관점과 행복", "자연환경과 인간", "문화와 생활공간"]},
+]
+
+
+def day_tag(sheet, n):
+    if n <= 3:
+        return "학습%s %s" % ("①②③"[n - 1], sheet["units"][n - 1])
+    return {4: "종합 점검", 5: "주간 복습"}[n]
 
 
 def load_days(js_name):
@@ -46,7 +55,7 @@ def header(doc, sheet, n, intro):
     sub = doc.add_paragraph()
     g.tight(sub, 0, 2)
     sub.paragraph_format.tab_stops.add_tab_stop(Cm(17.8), WD_TAB_ALIGNMENT.RIGHT)
-    g.set_run_font(sub.add_run("%d주차 · %s  —  Day %d · %s" % (sheet["week"], sheet["topic"], n, TAGS[n])),
+    g.set_run_font(sub.add_run("%d주차 · %s  —  Day %d · %s" % (sheet["week"], sheet["topic"], n, day_tag(sheet, n))),
                    size=10.5, bold=True)
     name = doc.add_paragraph()
     g.tight(name, 0, 1)
@@ -56,12 +65,12 @@ def header(doc, sheet, n, intro):
     g.p(doc, intro, size=8.5, color=v2.GRAY, before=1, after=3)
 
 
-def writing_activity(doc):
+def writing_activity(doc, field):
     """종이 활동지에만 있는 쓰기 활동 (앱에는 없다)."""
     v2.title_line(doc, "✍ 내 말로 설명하기 — 오늘 낱말을 골라 쓰세요", size=9, before=4, after=1)
     rows = [("낱말 ① (　　　　　)", "뜻을 내 말로"),
             ("낱말 ② (　　　　　)", "뜻을 내 말로"),
-            ("둘 중 한 낱말로", "수학 문장 만들기")]
+            ("둘 중 한 낱말로", "%s 문장 만들기" % field)]
     table = doc.add_table(rows=len(rows), cols=2)
     table.style = "Table Grid"
     g.keep_table_together(table)
@@ -90,7 +99,7 @@ def build_day(sheet, n, d, out_path):
         if d.get("confusable"):
             v2.title_line(doc, "⭐ 헷갈리기 쉬운 어휘", size=9, before=2, after=1)
             v2.confusable_box(doc, d["confusable"])
-        writing_activity(doc)
+        writing_activity(doc, sheet["field"])
     else:
         for i, s in enumerate(d["sections"]):
             v2.title_line(doc, v2.num_title(i, s["title"]), before=2, after=1)
@@ -110,7 +119,10 @@ def build_day(sheet, n, d, out_path):
 
 
 def main():
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
     for sheet in SHEETS:
+        if only and sheet["data"] != only:
+            continue
         prefix = "%s_%d주차" % (sheet["subject"], sheet["week"])
         tmp = tempfile.mkdtemp(prefix="ws_subj_")
         docs = []
